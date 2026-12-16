@@ -42,7 +42,7 @@ public class Employee implements Serializable {
     @JoinColumn(name = "department_id", nullable = false)
     private Department department;
 
-    private String WorkLocation;
+    private String workLocation;
 
     private LocalDate hireDate;
 

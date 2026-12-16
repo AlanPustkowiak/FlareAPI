@@ -72,7 +72,9 @@ public class EmployeeDTO {
         }
         emp.setWorkLocation(this.workLocation);
         emp.setHireDate(this.hireDate);
-        emp.setStatus(this.status);
+        if (this.status != null) {
+            emp.setStatus(this.status);
+        }
         return emp;
     }
 }

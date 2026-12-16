@@ -69,48 +69,29 @@ public class EmployeeService {
     }
 
     public List<EmployeeDTO> findEmployeesByDepartment(Integer departmentId){
-        departmentRepository.findById(departmentId).orElseThrow(() -> new RuntimeException("Nie znaleziono takiego departamentu"));
-        return employeeRepository.findAll()
-                .stream()
-                .filter(employee -> employee.getDepartment().getId().equals(departmentId))
-                .map(EmployeeDTO::new)
-                .collect(Collectors.toList());
+        departmentRepository.findById(departmentId)
+                .orElseThrow(() -> new DepartmentNotFoundException("Nie znaleziono takiego departamentu"));
+        return toDtos(employeeRepository.findByDepartmentId(departmentId));
     }
 
     public List<EmployeeDTO> findEmployeesByStatus(Employee.EmployeeStatus status){
-        return employeeRepository.findAll()
-                .stream()
-                .filter(employee -> employee.getStatus() == status)
-                .map(EmployeeDTO::new)
-                .collect(Collectors.toList());
+        return toDtos(employeeRepository.findByStatus(status));
     }
 
     public List<EmployeeDTO> findEmployeesHiredBetween(LocalDate startDate, LocalDate endDate){
-        return employeeRepository.findAll()
-                .stream()
-                .filter(employee -> {
-                    LocalDate hireDate = employee.getHireDate();
-                    return hireDate != null && (hireDate.isEqual(startDate) || hireDate.isAfter(startDate)
-                    && hireDate.isEqual(endDate) || hireDate.isBefore(endDate));
-                })
-                .map(EmployeeDTO::new)
-                .collect(Collectors.toList());
+        return toDtos(employeeRepository.findByHireDateBetween(startDate, endDate));
     }
 
     public List<EmployeeDTO> searchEmployees(String query){
         if (query == null || query.trim().isEmpty()){
             return findAllEmployees();
         }
+        return toDtos(employeeRepository.search(query.trim()));
+    }
 
-        String searchQuery = query.toLowerCase();
-        return employeeRepository.findAll()
-                .stream()
-                .filter(employee ->
-                                (employee.getName() != null && employee.getName().toLowerCase().contains(searchQuery)) ||
-                                        (employee.getEmail() != null && employee.getEmail().toLowerCase().contains(searchQuery)) ||
-                                        (employee.getJobTitle() != null && employee.getJobTitle().toLowerCase().contains(searchQuery))
-                        )
+    private static List<EmployeeDTO> toDtos(List<Employee> employees) {
+        return employees.stream()
                 .map(EmployeeDTO::new)
-                .collect(Collectors.toList());
+                .toList();
     }
 }
