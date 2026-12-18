@@ -1,15 +1,15 @@
 package com.stowa.FlareAPI.service;
 
-import com.stowa.FlareAPI.exception.DepartmentNotFoundException;
-import com.stowa.FlareAPI.exception.EmployeeNotFoundException;
 import com.stowa.FlareAPI.model.dto.EmployeeDTO;
 import com.stowa.FlareAPI.model.entity.Department;
 import com.stowa.FlareAPI.model.entity.Employee;
 import com.stowa.FlareAPI.repository.DepartmentRepository;
 import com.stowa.FlareAPI.repository.EmployeeRepository;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -30,7 +30,7 @@ public class EmployeeService {
         Employee employee = employeeDTO.toEntity();
         if (employee.getDepartment() != null && employee.getDepartment().getId() != null) {
             Department department = departmentRepository.findById(employee.getDepartment().getId())
-                    .orElseThrow(() -> new DepartmentNotFoundException("Nie znaleziono departamentu"));
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Nie znaleziono departamentu"));
             employee.setDepartment(department);
         }
         Employee savedEmployee = employeeRepository.save(employee);
@@ -49,7 +49,7 @@ public class EmployeeService {
         Employee employee = employeeDTO.toEntity();
         if (employee.getDepartment() != null && employee.getDepartment().getId() != null) {
             Department department = departmentRepository.findById(employee.getDepartment().getId())
-                    .orElseThrow(() -> new DepartmentNotFoundException("Nie znaleziono departamentu o id " + employee.getDepartment().getId()));
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Nie znaleziono departamentu"));
             employee.setDepartment(department);
         }
         Employee updatedEmployee = employeeRepository.save(employee);
@@ -58,7 +58,7 @@ public class EmployeeService {
 
     public EmployeeDTO findEmployeeById(Long id){
         Employee employee =  employeeRepository.findEmployeeById(id)
-                .orElseThrow((() -> new EmployeeNotFoundException("User by id " + id + " was not found")));
+                .orElseThrow((() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Nie znaleziono pracownika")));
         return new EmployeeDTO(employee);
     }
 
@@ -70,7 +70,7 @@ public class EmployeeService {
 
     public List<EmployeeDTO> findEmployeesByDepartment(Integer departmentId){
         departmentRepository.findById(departmentId)
-                .orElseThrow(() -> new DepartmentNotFoundException("Nie znaleziono takiego departamentu"));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Nie znaleziono departamentu"));
         return toDtos(employeeRepository.findByDepartmentId(departmentId));
     }
 
