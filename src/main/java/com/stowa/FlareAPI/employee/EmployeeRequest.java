@@ -6,13 +6,14 @@ import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Past;
-
 import java.time.LocalDate;
 
 public record EmployeeRequest(
         @NotBlank(message = "Imię jest wymagane") String firstName,
         @NotBlank(message = "Nazwisko jest wymagane") String lastName,
-        @NotBlank(message = "Email jest wymagany") @Email(message = "Niepoprawny format adresu email") String email,
+        @NotBlank(message = "Email jest wymagany")
+                @Email(message = "Niepoprawny format adresu email")
+                String email,
         String phone,
         @NotBlank(message = "Stanowisko jest wymagane") String jobTitle,
         @Past(message = "Data urodzenia musi być w przeszłości") LocalDate dateOfBirth,

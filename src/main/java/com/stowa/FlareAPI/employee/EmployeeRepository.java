@@ -9,7 +9,8 @@ import org.springframework.data.jpa.repository.Query;
 interface EmployeeRepository extends JpaRepository<Employee, Long> {
 
     @EntityGraph(attributePaths = "department")
-    @Query("""
+    @Query(
+            """
             select e from Employee e
             where (lower(concat(e.firstName, ' ', e.lastName)) like lower(concat('%', :query, '%'))
                    or lower(e.email) like lower(concat('%', :query, '%'))
@@ -17,5 +18,6 @@ interface EmployeeRepository extends JpaRepository<Employee, Long> {
               and (:status is null or e.status = :status)
               and (:departmentId is null or e.department.id = :departmentId)
             """)
-    Page<Employee> search(String query, EmployeeStatus status, Integer departmentId, Pageable pageable);
+    Page<Employee> search(
+            String query, EmployeeStatus status, Integer departmentId, Pageable pageable);
 }

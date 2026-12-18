@@ -1,5 +1,10 @@
 package com.stowa.FlareAPI.employee;
 
+import static com.stowa.FlareAPI.ApiFixtures.assertProblem;
+import static com.stowa.FlareAPI.ApiFixtures.employeeJson;
+import static com.stowa.FlareAPI.ApiFixtures.uniqueEmail;
+import static org.assertj.core.api.Assertions.assertThat;
+
 import com.stowa.FlareAPI.ApiFixtures;
 import com.stowa.FlareAPI.ApiTest;
 import org.junit.jupiter.api.BeforeEach;
@@ -9,16 +14,10 @@ import org.springframework.http.HttpStatus;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
 
-import static com.stowa.FlareAPI.ApiFixtures.assertProblem;
-import static com.stowa.FlareAPI.ApiFixtures.employeeJson;
-import static com.stowa.FlareAPI.ApiFixtures.uniqueEmail;
-import static org.assertj.core.api.Assertions.assertThat;
-
 @ApiTest
 class EmployeeControllerTests {
 
-    @Autowired
-    MockMvcTester mvc;
+    @Autowired MockMvcTester mvc;
 
     ApiFixtures api;
     int departmentId;
@@ -32,11 +31,13 @@ class EmployeeControllerTests {
     @Test
     void createReturnsEmployeeWithDepartment() {
         var email = uniqueEmail();
-        var json = """
+        var json =
+                """
                 {"id": null, "firstName": " Anna ", "lastName": "Nowak", "email": "%s", "phone": "", "jobTitle": "Księgowa",
                  "dateOfBirth": "1990-05-01", "department": {"id": %d, "name": "ignored", "description": null},
                  "workLocation": "Kraków", "hireDate": "2026-01-02", "status": "ON_LEAVE"}
-                """.formatted(email, departmentId);
+                """
+                        .formatted(email, departmentId);
 
         var result = api.send(mvc.post().uri("/api/employees"), json);
 
@@ -53,17 +54,26 @@ class EmployeeControllerTests {
         var id = api.createEmployee(departmentId, uniqueEmail());
         var email = uniqueEmail();
 
-        var result = api.send(mvc.put().uri("/api/employees/{id}", id), employeeJson(email, departmentId));
+        var result =
+                api.send(
+                        mvc.put().uri("/api/employees/{id}", id),
+                        employeeJson(email, departmentId));
 
         assertThat(result).hasStatusOk().bodyJson().extractingPath("$.email").isEqualTo(email);
-        assertThat(mvc.get().uri("/api/employees/{id}", id)).bodyJson().extractingPath("$.email").isEqualTo(email);
+        assertThat(mvc.get().uri("/api/employees/{id}", id))
+                .bodyJson()
+                .extractingPath("$.email")
+                .isEqualTo(email);
     }
 
     @Test
     void deleteRemovesEmployee() {
         var id = api.createEmployee(departmentId, uniqueEmail());
 
-        assertThat(mvc.delete().uri("/api/employees/{id}", id)).hasStatus(HttpStatus.NO_CONTENT).body().isEmpty();
+        assertThat(mvc.delete().uri("/api/employees/{id}", id))
+                .hasStatus(HttpStatus.NO_CONTENT)
+                .body()
+                .isEmpty();
         assertThat(mvc.get().uri("/api/employees/{id}", id)).hasStatus(HttpStatus.NOT_FOUND);
     }
 
@@ -75,11 +85,25 @@ class EmployeeControllerTests {
         api.createEmployee(departmentId, uniqueEmail(), EmployeeStatus.ON_LEAVE);
         api.createEmployee(api.createDepartment(), uniqueEmail());
 
-        assertThat(list("departmentId", departmentId)).bodyJson().extractingPath("$.page.totalElements").isEqualTo(3);
+        assertThat(list("departmentId", departmentId))
+                .bodyJson()
+                .extractingPath("$.page.totalElements")
+                .isEqualTo(3);
         assertThat(list("departmentId", departmentId, "status", "ON_LEAVE"))
-                .bodyJson().extractingPath("$.content[*].status").asArray().containsExactly("ON_LEAVE");
-        assertThat(list("departmentId", departmentId, "query", email.substring(0, 20).toUpperCase()))
-                .bodyJson().extractingPath("$.content[*].email").asArray().containsExactly(email);
+                .bodyJson()
+                .extractingPath("$.content[*].status")
+                .asArray()
+                .containsExactly("ON_LEAVE");
+        assertThat(
+                        list(
+                                "departmentId",
+                                departmentId,
+                                "query",
+                                email.substring(0, 20).toUpperCase()))
+                .bodyJson()
+                .extractingPath("$.content[*].email")
+                .asArray()
+                .containsExactly(email);
     }
 
     @Test
@@ -88,10 +112,16 @@ class EmployeeControllerTests {
         api.createEmployee(departmentId, "Adam", "Zieliński");
         api.createEmployee(departmentId, "Anna Maria", "Kowalska");
 
-        assertThat(list("departmentId", departmentId)).bodyJson().extractingPath("$.content[*].lastName")
-                .asArray().containsExactly("Adamska", "Kowalska", "Zieliński");
+        assertThat(list("departmentId", departmentId))
+                .bodyJson()
+                .extractingPath("$.content[*].lastName")
+                .asArray()
+                .containsExactly("Adamska", "Kowalska", "Zieliński");
         assertThat(list("departmentId", departmentId, "query", "maria kow"))
-                .bodyJson().extractingPath("$.content[*].lastName").asArray().containsExactly("Kowalska");
+                .bodyJson()
+                .extractingPath("$.content[*].lastName")
+                .asArray()
+                .containsExactly("Kowalska");
     }
 
     @Test
@@ -101,10 +131,18 @@ class EmployeeControllerTests {
         }
 
         var firstPage = list("departmentId", departmentId, "size", 2);
-        assertThat(firstPage).hasStatusOk().bodyJson().extractingPath("$.content").asArray().hasSize(2);
+        assertThat(firstPage)
+                .hasStatusOk()
+                .bodyJson()
+                .extractingPath("$.content")
+                .asArray()
+                .hasSize(2);
         assertThat(firstPage).bodyJson().extractingPath("$.page.totalPages").isEqualTo(2);
         assertThat(list("departmentId", departmentId, "size", 2, "page", 1))
-                .bodyJson().extractingPath("$.content").asArray().hasSize(1);
+                .bodyJson()
+                .extractingPath("$.content")
+                .asArray()
+                .hasSize(1);
     }
 
     @Test
@@ -114,7 +152,10 @@ class EmployeeControllerTests {
 
     @Test
     void listWithUnknownSortPropertyReturnsBadRequest() {
-        assertProblem(list("sort", "password"), HttpStatus.BAD_REQUEST, "Niepoprawny parametr sortowania");
+        assertProblem(
+                list("sort", "password"),
+                HttpStatus.BAD_REQUEST,
+                "Niepoprawny parametr sortowania");
     }
 
     @Test
@@ -125,7 +166,10 @@ class EmployeeControllerTests {
         var result = api.send(mvc.post().uri("/api/employees"), employeeJson(email, departmentId));
 
         assertProblem(result, HttpStatus.CONFLICT, "Pracownik z tym adresem email już istnieje");
-        assertThat(result).bodyText().doesNotContainIgnoringCase("sql").doesNotContain("employees_email_key");
+        assertThat(result)
+                .bodyText()
+                .doesNotContainIgnoringCase("sql")
+                .doesNotContain("employees_email_key");
     }
 
     @Test
@@ -134,7 +178,10 @@ class EmployeeControllerTests {
         api.createEmployee(departmentId, takenEmail);
         var id = api.createEmployee(departmentId, uniqueEmail());
 
-        var result = api.send(mvc.put().uri("/api/employees/{id}", id), employeeJson(takenEmail, departmentId));
+        var result =
+                api.send(
+                        mvc.put().uri("/api/employees/{id}", id),
+                        employeeJson(takenEmail, departmentId));
 
         assertProblem(result, HttpStatus.CONFLICT, "Pracownik z tym adresem email już istnieje");
     }
@@ -144,15 +191,24 @@ class EmployeeControllerTests {
         var result = api.send(mvc.post().uri("/api/employees"), "{\"email\": \"zly-email\"}");
 
         assertProblem(result, HttpStatus.BAD_REQUEST, "Niepoprawne dane");
-        assertThat(result).bodyJson().extractingPath("$.errors[?(@.field == 'email')].message")
-                .asArray().containsExactly("Niepoprawny format adresu email");
-        assertThat(result).bodyJson().extractingPath("$.errors[*].field")
-                .asArray().contains("firstName", "lastName", "jobTitle", "department", "status");
+        assertThat(result)
+                .bodyJson()
+                .extractingPath("$.errors[?(@.field == 'email')].message")
+                .asArray()
+                .containsExactly("Niepoprawny format adresu email");
+        assertThat(result)
+                .bodyJson()
+                .extractingPath("$.errors[*].field")
+                .asArray()
+                .contains("firstName", "lastName", "jobTitle", "department", "status");
     }
 
     @Test
     void unknownDepartmentReturnsNotFound() {
-        var result = api.send(mvc.post().uri("/api/employees"), employeeJson(uniqueEmail(), Integer.MAX_VALUE));
+        var result =
+                api.send(
+                        mvc.post().uri("/api/employees"),
+                        employeeJson(uniqueEmail(), Integer.MAX_VALUE));
 
         assertProblem(result, HttpStatus.NOT_FOUND, "Nie znaleziono departamentu");
     }
@@ -167,7 +223,9 @@ class EmployeeControllerTests {
 
     @Test
     void missingEmployeeReturnsNotFound() {
-        assertProblem(mvc.get().uri("/api/employees/{id}", Long.MAX_VALUE).exchange(),
-                HttpStatus.NOT_FOUND, "Nie znaleziono pracownika");
+        assertProblem(
+                mvc.get().uri("/api/employees/{id}", Long.MAX_VALUE).exchange(),
+                HttpStatus.NOT_FOUND,
+                "Nie znaleziono pracownika");
     }
 }

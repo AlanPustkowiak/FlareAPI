@@ -1,7 +1,6 @@
 package com.stowa.FlareAPI.employee;
 
 import com.stowa.FlareAPI.department.DepartmentResponse;
-
 import java.time.LocalDate;
 
 public record EmployeeResponse(

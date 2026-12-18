@@ -1,16 +1,15 @@
 package com.stowa.FlareAPI;
 
+import static org.assertj.core.api.Assertions.assertThat;
+
 import com.jayway.jsonpath.JsonPath;
 import com.stowa.FlareAPI.employee.EmployeeStatus;
+import java.nio.charset.StandardCharsets;
+import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
-
-import java.nio.charset.StandardCharsets;
-import java.util.UUID;
-
-import static org.assertj.core.api.Assertions.assertThat;
 
 public record ApiFixtures(MockMvcTester mvc) {
 
@@ -19,7 +18,8 @@ public record ApiFixtures(MockMvcTester mvc) {
     }
 
     public int createDepartment() {
-        return idOf(send(mvc.post().uri("/api/departments"), departmentJson(unique("Dział")))).intValue();
+        return idOf(send(mvc.post().uri("/api/departments"), departmentJson(unique("Dział"))))
+                .intValue();
     }
 
     public long createEmployee(int departmentId, String email) {
@@ -31,7 +31,9 @@ public record ApiFixtures(MockMvcTester mvc) {
     }
 
     public long createEmployee(int departmentId, String firstName, String lastName) {
-        return createEmployee(employeeJson(firstName, lastName, uniqueEmail(), departmentId, EmployeeStatus.ACTIVE));
+        return createEmployee(
+                employeeJson(
+                        firstName, lastName, uniqueEmail(), departmentId, EmployeeStatus.ACTIVE));
     }
 
     private long createEmployee(String json) {
@@ -40,8 +42,9 @@ public record ApiFixtures(MockMvcTester mvc) {
 
     public static String departmentJson(String name) {
         return """
-                {"name": "%s", "description": null}
-                """.formatted(name);
+        {"name": "%s", "description": null}
+        """
+                .formatted(name);
     }
 
     public static String employeeJson(String email, int departmentId) {
@@ -49,12 +52,17 @@ public record ApiFixtures(MockMvcTester mvc) {
     }
 
     private static String employeeJson(
-            String firstName, String lastName, String email, int departmentId, EmployeeStatus status) {
+            String firstName,
+            String lastName,
+            String email,
+            int departmentId,
+            EmployeeStatus status) {
         return """
-                {"firstName": "%s", "lastName": "%s", "email": "%s", "phone": "", "jobTitle": "Tester",
-                 "dateOfBirth": null, "department": {"id": %d}, "workLocation": "", "hireDate": "2026-01-02",
-                 "status": "%s"}
-                """.formatted(firstName, lastName, email, departmentId, status);
+        {"firstName": "%s", "lastName": "%s", "email": "%s", "phone": "", "jobTitle": "Tester",
+         "dateOfBirth": null, "department": {"id": %d}, "workLocation": "", "hireDate": "2026-01-02",
+         "status": "%s"}
+        """
+                .formatted(firstName, lastName, email, departmentId, status);
     }
 
     public static String uniqueEmail() {
@@ -72,6 +80,8 @@ public record ApiFixtures(MockMvcTester mvc) {
 
     private static Number idOf(MvcTestResult result) {
         assertThat(result).hasStatus(HttpStatus.CREATED);
-        return JsonPath.read(new String(result.getResponse().getContentAsByteArray(), StandardCharsets.UTF_8), "$.id");
+        return JsonPath.read(
+                new String(result.getResponse().getContentAsByteArray(), StandardCharsets.UTF_8),
+                "$.id");
     }
 }
