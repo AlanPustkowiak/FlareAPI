@@ -22,7 +22,11 @@ public record ApiFixtures(MockMvcTester mvc) {
     }
 
     public long createEmployee(int departmentId, String email) {
-        return idOf(send(mvc.post().uri("/api/employees"), employeeJson(email, departmentId))).longValue();
+        return createEmployee(departmentId, email, "ACTIVE");
+    }
+
+    public long createEmployee(int departmentId, String email, String status) {
+        return idOf(send(mvc.post().uri("/api/employees"), employeeJson(email, departmentId, status))).longValue();
     }
 
     public static String departmentJson(String name) {
@@ -32,10 +36,14 @@ public record ApiFixtures(MockMvcTester mvc) {
     }
 
     public static String employeeJson(String email, int departmentId) {
+        return employeeJson(email, departmentId, "ACTIVE");
+    }
+
+    private static String employeeJson(String email, int departmentId, String status) {
         return """
                 {"name": "Jan Kowalski", "email": "%s", "phone": "", "jobTitle": "Tester", "dateOfBirth": null,
-                 "department": {"id": %d}, "workLocation": "", "hireDate": "2026-01-02", "status": "ACTIVE"}
-                """.formatted(email, departmentId);
+                 "department": {"id": %d}, "workLocation": "", "hireDate": "2026-01-02", "status": "%s"}
+                """.formatted(email, departmentId, status);
     }
 
     public static String uniqueEmail() {
