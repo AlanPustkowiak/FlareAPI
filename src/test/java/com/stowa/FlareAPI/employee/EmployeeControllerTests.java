@@ -7,6 +7,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
+import org.springframework.test.web.servlet.assertj.MvcTestResult;
 
 import static com.stowa.FlareAPI.ApiFixtures.assertProblem;
 import static com.stowa.FlareAPI.ApiFixtures.employeeJson;
@@ -65,12 +66,41 @@ class EmployeeControllerTests {
     }
 
     @Test
-    void searchMatchesEmailFragment() {
+    void listFiltersByDepartmentStatusAndQuery() {
         var email = uniqueEmail();
         api.createEmployee(departmentId, email);
+        api.createEmployee(departmentId, uniqueEmail());
+        api.createEmployee(departmentId, uniqueEmail(), "ON_LEAVE");
+        api.createEmployee(api.createDepartment(), uniqueEmail());
 
-        assertThat(mvc.get().uri("/api/employees/search").param("query", email.substring(0, 20).toUpperCase()))
-                .hasStatusOk().bodyJson().extractingPath("$[*].email").asArray().containsExactly(email);
+        assertThat(list("departmentId", departmentId)).bodyJson().extractingPath("$.page.totalElements").isEqualTo(3);
+        assertThat(list("departmentId", departmentId, "status", "ON_LEAVE"))
+                .bodyJson().extractingPath("$.content[*].status").asArray().containsExactly("ON_LEAVE");
+        assertThat(list("departmentId", departmentId, "query", email.substring(0, 20).toUpperCase()))
+                .bodyJson().extractingPath("$.content[*].email").asArray().containsExactly(email);
+    }
+
+    @Test
+    void listIsPaged() {
+        for (var i = 0; i < 3; i++) {
+            api.createEmployee(departmentId, uniqueEmail());
+        }
+
+        var firstPage = list("departmentId", departmentId, "size", 2);
+        assertThat(firstPage).hasStatusOk().bodyJson().extractingPath("$.content").asArray().hasSize(2);
+        assertThat(firstPage).bodyJson().extractingPath("$.page.totalPages").isEqualTo(2);
+        assertThat(list("departmentId", departmentId, "size", 2, "page", 1))
+                .bodyJson().extractingPath("$.content").asArray().hasSize(1);
+    }
+
+    @Test
+    void listAcceptsSortByDepartmentName() {
+        assertThat(list("sort", "department.name,desc")).hasStatusOk();
+    }
+
+    @Test
+    void listWithUnknownSortPropertyReturnsBadRequest() {
+        assertProblem(list("sort", "password"), HttpStatus.BAD_REQUEST, "Niepoprawny parametr sortowania");
     }
 
     @Test
@@ -111,6 +141,14 @@ class EmployeeControllerTests {
         var result = api.send(mvc.post().uri("/api/employees"), employeeJson(uniqueEmail(), Integer.MAX_VALUE));
 
         assertProblem(result, HttpStatus.NOT_FOUND, "Nie znaleziono departamentu");
+    }
+
+    private MvcTestResult list(Object... params) {
+        var request = mvc.get().uri("/api/employees");
+        for (var i = 0; i < params.length; i += 2) {
+            request.param((String) params[i], String.valueOf(params[i + 1]));
+        }
+        return request.exchange();
     }
 
     @Test

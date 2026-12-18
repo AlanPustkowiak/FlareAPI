@@ -2,7 +2,9 @@ package com.stowa.FlareAPI.employee;
 
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
-import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.web.PageableDefault;
+import org.springframework.data.web.PagedModel;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -15,9 +17,6 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.time.LocalDate;
-import java.util.List;
-
 @RestController
 @RequestMapping("/api/employees")
 @RequiredArgsConstructor
@@ -26,35 +25,17 @@ class EmployeeController {
     private final EmployeeService employeeService;
 
     @GetMapping
-    List<EmployeeResponse> findAll() {
-        return employeeService.findAll();
+    PagedModel<EmployeeResponse> search(
+            @RequestParam(defaultValue = "") String query,
+            @RequestParam(required = false) EmployeeStatus status,
+            @RequestParam(required = false) Integer departmentId,
+            @PageableDefault(size = 20, sort = {"name", "id"}) Pageable pageable) {
+        return new PagedModel<>(employeeService.search(query, status, departmentId, pageable));
     }
 
     @GetMapping("/{id}")
     EmployeeResponse findById(@PathVariable Long id) {
         return employeeService.findById(id);
-    }
-
-    @GetMapping("/department/{departmentId}")
-    List<EmployeeResponse> findByDepartment(@PathVariable Integer departmentId) {
-        return employeeService.findByDepartment(departmentId);
-    }
-
-    @GetMapping("/status/{status}")
-    List<EmployeeResponse> findByStatus(@PathVariable EmployeeStatus status) {
-        return employeeService.findByStatus(status);
-    }
-
-    @GetMapping("/hired-between")
-    List<EmployeeResponse> findHiredBetween(
-            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
-            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate) {
-        return employeeService.findHiredBetween(startDate, endDate);
-    }
-
-    @GetMapping("/search")
-    List<EmployeeResponse> search(@RequestParam String query) {
-        return employeeService.search(query);
     }
 
     @PostMapping
