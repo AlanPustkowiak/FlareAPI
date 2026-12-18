@@ -33,7 +33,7 @@ class EmployeeControllerTests {
     void createReturnsEmployeeWithDepartment() {
         var email = uniqueEmail();
         var json = """
-                {"id": null, "name": "Anna Nowak", "email": "%s", "phone": "", "jobTitle": "Księgowa",
+                {"id": null, "firstName": " Anna ", "lastName": "Nowak", "email": "%s", "phone": "", "jobTitle": "Księgowa",
                  "dateOfBirth": "1990-05-01", "department": {"id": %d, "name": "ignored", "description": null},
                  "workLocation": "Kraków", "hireDate": "2026-01-02", "status": "ON_LEAVE"}
                 """.formatted(email, departmentId);
@@ -42,6 +42,8 @@ class EmployeeControllerTests {
 
         assertThat(result).hasStatus(HttpStatus.CREATED);
         assertThat(result).bodyJson().extractingPath("$.email").isEqualTo(email);
+        assertThat(result).bodyJson().extractingPath("$.firstName").isEqualTo("Anna");
+        assertThat(result).bodyJson().extractingPath("$.lastName").isEqualTo("Nowak");
         assertThat(result).bodyJson().extractingPath("$.department.id").isEqualTo(departmentId);
         assertThat(result).bodyJson().extractingPath("$.status").isEqualTo("ON_LEAVE");
     }
@@ -70,7 +72,7 @@ class EmployeeControllerTests {
         var email = uniqueEmail();
         api.createEmployee(departmentId, email);
         api.createEmployee(departmentId, uniqueEmail());
-        api.createEmployee(departmentId, uniqueEmail(), "ON_LEAVE");
+        api.createEmployee(departmentId, uniqueEmail(), EmployeeStatus.ON_LEAVE);
         api.createEmployee(api.createDepartment(), uniqueEmail());
 
         assertThat(list("departmentId", departmentId)).bodyJson().extractingPath("$.page.totalElements").isEqualTo(3);
@@ -78,6 +80,18 @@ class EmployeeControllerTests {
                 .bodyJson().extractingPath("$.content[*].status").asArray().containsExactly("ON_LEAVE");
         assertThat(list("departmentId", departmentId, "query", email.substring(0, 20).toUpperCase()))
                 .bodyJson().extractingPath("$.content[*].email").asArray().containsExactly(email);
+    }
+
+    @Test
+    void listIsSortedByLastNameByDefaultAndSearchesFullName() {
+        api.createEmployee(departmentId, "Zofia", "Adamska");
+        api.createEmployee(departmentId, "Adam", "Zieliński");
+        api.createEmployee(departmentId, "Anna Maria", "Kowalska");
+
+        assertThat(list("departmentId", departmentId)).bodyJson().extractingPath("$.content[*].lastName")
+                .asArray().containsExactly("Adamska", "Kowalska", "Zieliński");
+        assertThat(list("departmentId", departmentId, "query", "maria kow"))
+                .bodyJson().extractingPath("$.content[*].lastName").asArray().containsExactly("Kowalska");
     }
 
     @Test
@@ -133,7 +147,7 @@ class EmployeeControllerTests {
         assertThat(result).bodyJson().extractingPath("$.errors[?(@.field == 'email')].message")
                 .asArray().containsExactly("Niepoprawny format adresu email");
         assertThat(result).bodyJson().extractingPath("$.errors[*].field")
-                .asArray().contains("name", "jobTitle", "department", "status");
+                .asArray().contains("firstName", "lastName", "jobTitle", "department", "status");
     }
 
     @Test
