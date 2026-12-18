@@ -10,7 +10,14 @@ import org.springframework.context.annotation.Import;
 
 @Target(ElementType.TYPE)
 @Retention(RetentionPolicy.RUNTIME)
-@SpringBootTest
+@SpringBootTest(
+        properties = {
+            "flare.admin.email=" + ApiTest.ADMIN_EMAIL,
+            "flare.admin.password=" + ApiTest.ADMIN_PASSWORD
+        })
 @AutoConfigureMockMvc
 @Import(TestcontainersConfiguration.class)
-public @interface ApiTest {}
+public @interface ApiTest {
+    String ADMIN_EMAIL = "admin@flare.test";
+    String ADMIN_PASSWORD = "admin-password";
+}

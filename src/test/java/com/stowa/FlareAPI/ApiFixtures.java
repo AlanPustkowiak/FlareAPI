@@ -1,20 +1,48 @@
 package com.stowa.FlareAPI;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 
 import com.jayway.jsonpath.JsonPath;
 import com.stowa.FlareAPI.employee.EmployeeStatus;
+import jakarta.servlet.http.Cookie;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
 public record ApiFixtures(MockMvcTester mvc) {
 
+    /** Sends JSON as a logged-in user with a CSRF token, so fixtures work in any test. */
     public MvcTestResult send(MockMvcTester.MockMvcRequestBuilder request, String json) {
-        return request.contentType(MediaType.APPLICATION_JSON).content(json).exchange();
+        return request.with(user("test"))
+                .with(xsrfToken())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(json)
+                .exchange();
+    }
+
+    /**
+     * Sends the CSRF token the way Angular does: the same value in the XSRF-TOKEN cookie and the
+     * X-XSRF-TOKEN header. Unlike spring-security-test's csrf(), this keeps the real token
+     * repository in place for the rest of the test context.
+     */
+    public static RequestPostProcessor xsrfToken() {
+        return request -> {
+            var cookies = new ArrayList<Cookie>();
+            if (request.getCookies() != null) {
+                cookies.addAll(List.of(request.getCookies()));
+            }
+            cookies.add(new Cookie("XSRF-TOKEN", "test-token"));
+            request.setCookies(cookies.toArray(Cookie[]::new));
+            request.addHeader("X-XSRF-TOKEN", "test-token");
+            return request;
+        };
     }
 
     public int createDepartment() {

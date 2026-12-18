@@ -3,6 +3,7 @@ package com.stowa.FlareAPI.employee;
 import static com.stowa.FlareAPI.ApiFixtures.assertProblem;
 import static com.stowa.FlareAPI.ApiFixtures.employeeJson;
 import static com.stowa.FlareAPI.ApiFixtures.uniqueEmail;
+import static com.stowa.FlareAPI.ApiFixtures.xsrfToken;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.stowa.FlareAPI.ApiFixtures;
@@ -11,10 +12,12 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
 
 @ApiTest
+@WithMockUser
 class EmployeeControllerTests {
 
     @Autowired MockMvcTester mvc;
@@ -70,7 +73,7 @@ class EmployeeControllerTests {
     void deleteRemovesEmployee() {
         var id = api.createEmployee(departmentId, uniqueEmail());
 
-        assertThat(mvc.delete().uri("/api/employees/{id}", id))
+        assertThat(mvc.delete().uri("/api/employees/{id}", id).with(xsrfToken()))
                 .hasStatus(HttpStatus.NO_CONTENT)
                 .body()
                 .isEmpty();
