@@ -4,6 +4,7 @@ import static com.stowa.FlareAPI.ApiFixtures.assertProblem;
 import static com.stowa.FlareAPI.ApiFixtures.departmentJson;
 import static com.stowa.FlareAPI.ApiFixtures.unique;
 import static com.stowa.FlareAPI.ApiFixtures.uniqueEmail;
+import static com.stowa.FlareAPI.ApiFixtures.xsrfToken;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.stowa.FlareAPI.ApiFixtures;
@@ -12,9 +13,11 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 
 @ApiTest
+@WithMockUser
 class DepartmentControllerTests {
 
     @Autowired MockMvcTester mvc;
@@ -59,7 +62,8 @@ class DepartmentControllerTests {
     void deleteRemovesEmptyDepartment() {
         var id = api.createDepartment();
 
-        assertThat(mvc.delete().uri("/api/departments/{id}", id)).hasStatus(HttpStatus.NO_CONTENT);
+        assertThat(mvc.delete().uri("/api/departments/{id}", id).with(xsrfToken()))
+                .hasStatus(HttpStatus.NO_CONTENT);
         assertThat(mvc.get().uri("/api/departments/{id}", id)).hasStatus(HttpStatus.NOT_FOUND);
     }
 
@@ -68,7 +72,7 @@ class DepartmentControllerTests {
         var id = api.createDepartment();
         var employeeId = api.createEmployee(id, uniqueEmail());
 
-        var result = mvc.delete().uri("/api/departments/{id}", id).exchange();
+        var result = mvc.delete().uri("/api/departments/{id}", id).with(xsrfToken()).exchange();
 
         assertProblem(
                 result,
