@@ -6,7 +6,8 @@ import java.time.LocalDate;
 
 public record EmployeeResponse(
         Long id,
-        String name,
+        String firstName,
+        String lastName,
         String email,
         String phone,
         String jobTitle,
@@ -19,7 +20,8 @@ public record EmployeeResponse(
     static EmployeeResponse from(Employee employee) {
         return new EmployeeResponse(
                 employee.getId(),
-                employee.getName(),
+                employee.getFirstName(),
+                employee.getLastName(),
                 employee.getEmail(),
                 employee.getPhone(),
                 employee.getJobTitle(),

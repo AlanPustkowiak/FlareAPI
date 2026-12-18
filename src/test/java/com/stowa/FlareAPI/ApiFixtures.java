@@ -1,6 +1,7 @@
 package com.stowa.FlareAPI;
 
 import com.jayway.jsonpath.JsonPath;
+import com.stowa.FlareAPI.employee.EmployeeStatus;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
@@ -22,11 +23,19 @@ public record ApiFixtures(MockMvcTester mvc) {
     }
 
     public long createEmployee(int departmentId, String email) {
-        return createEmployee(departmentId, email, "ACTIVE");
+        return createEmployee(departmentId, email, EmployeeStatus.ACTIVE);
     }
 
-    public long createEmployee(int departmentId, String email, String status) {
-        return idOf(send(mvc.post().uri("/api/employees"), employeeJson(email, departmentId, status))).longValue();
+    public long createEmployee(int departmentId, String email, EmployeeStatus status) {
+        return createEmployee(employeeJson("Jan", "Kowalski", email, departmentId, status));
+    }
+
+    public long createEmployee(int departmentId, String firstName, String lastName) {
+        return createEmployee(employeeJson(firstName, lastName, uniqueEmail(), departmentId, EmployeeStatus.ACTIVE));
+    }
+
+    private long createEmployee(String json) {
+        return idOf(send(mvc.post().uri("/api/employees"), json)).longValue();
     }
 
     public static String departmentJson(String name) {
@@ -36,14 +45,16 @@ public record ApiFixtures(MockMvcTester mvc) {
     }
 
     public static String employeeJson(String email, int departmentId) {
-        return employeeJson(email, departmentId, "ACTIVE");
+        return employeeJson("Jan", "Kowalski", email, departmentId, EmployeeStatus.ACTIVE);
     }
 
-    private static String employeeJson(String email, int departmentId, String status) {
+    private static String employeeJson(
+            String firstName, String lastName, String email, int departmentId, EmployeeStatus status) {
         return """
-                {"name": "Jan Kowalski", "email": "%s", "phone": "", "jobTitle": "Tester", "dateOfBirth": null,
-                 "department": {"id": %d}, "workLocation": "", "hireDate": "2026-01-02", "status": "%s"}
-                """.formatted(email, departmentId, status);
+                {"firstName": "%s", "lastName": "%s", "email": "%s", "phone": "", "jobTitle": "Tester",
+                 "dateOfBirth": null, "department": {"id": %d}, "workLocation": "", "hireDate": "2026-01-02",
+                 "status": "%s"}
+                """.formatted(firstName, lastName, email, departmentId, status);
     }
 
     public static String uniqueEmail() {
