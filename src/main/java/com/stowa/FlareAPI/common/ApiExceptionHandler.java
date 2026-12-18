@@ -8,6 +8,11 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.authentication.DisabledException;
+import org.springframework.security.authentication.LockedException;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -44,7 +49,8 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
                         : null;
         var detail =
                 switch (constraint) {
-                    case "employees_email_key" -> "Pracownik z tym adresem email już istnieje";
+                    case "employees_email_key", "idx_employees_email_lower" ->
+                            "Pracownik z tym adresem email już istnieje";
                     case "departments_name_key" -> "Departament o tej nazwie już istnieje";
                     case "employees_department_id_fkey" ->
                             "Nie można usunąć departamentu, w którym są pracownicy";
@@ -54,6 +60,27 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
                     }
                 };
         return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, detail);
+    }
+
+    @ExceptionHandler
+    ProblemDetail handleAuthentication(AuthenticationException exception) {
+        var detail =
+                switch (exception) {
+                    case BadCredentialsException _ -> "Nieprawidłowy email lub hasło";
+                    case LockedException _ ->
+                            "Konto jest tymczasowo zablokowane po zbyt wielu nieudanych próbach"
+                                    + " logowania. Spróbuj ponownie za 15 minut";
+                    case DisabledException _ ->
+                            "Konto jest nieaktywne. Skontaktuj się z administratorem";
+                    default -> "Zaloguj się, aby kontynuować";
+                };
+        return ProblemDetail.forStatusAndDetail(HttpStatus.UNAUTHORIZED, detail);
+    }
+
+    @ExceptionHandler
+    ProblemDetail handleAccessDenied(AccessDeniedException exception) {
+        return ProblemDetail.forStatusAndDetail(
+                HttpStatus.FORBIDDEN, "Brak uprawnień do wykonania tej operacji");
     }
 
     @ExceptionHandler
