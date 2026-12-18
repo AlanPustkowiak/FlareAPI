@@ -22,35 +22,44 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
 
     @Override
     protected ResponseEntity<Object> handleMethodArgumentNotValid(
-            MethodArgumentNotValidException exception, HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+            MethodArgumentNotValidException exception,
+            HttpHeaders headers,
+            HttpStatusCode status,
+            WebRequest request) {
         var problem = exception.getBody();
         problem.setDetail("Niepoprawne dane");
-        problem.setProperty("errors", exception.getFieldErrors().stream()
-                .map(error -> new InvalidField(error.getField(), error.getDefaultMessage()))
-                .toList());
+        problem.setProperty(
+                "errors",
+                exception.getFieldErrors().stream()
+                        .map(error -> new InvalidField(error.getField(), error.getDefaultMessage()))
+                        .toList());
         return handleExceptionInternal(exception, problem, headers, status, request);
     }
 
     @ExceptionHandler
     ProblemDetail handleDataIntegrityViolation(DataIntegrityViolationException exception) {
-        var constraint = exception.getCause() instanceof ConstraintViolationException violation
-                ? violation.getConstraintName()
-                : null;
-        var detail = switch (constraint) {
-            case "employees_email_key" -> "Pracownik z tym adresem email już istnieje";
-            case "departments_name_key" -> "Departament o tej nazwie już istnieje";
-            case "employees_department_id_fkey" -> "Nie można usunąć departamentu, w którym są pracownicy";
-            case null, default -> {
-                log.warn("Unmapped data integrity violation", exception);
-                yield "Operacja narusza spójność danych";
-            }
-        };
+        var constraint =
+                exception.getCause() instanceof ConstraintViolationException violation
+                        ? violation.getConstraintName()
+                        : null;
+        var detail =
+                switch (constraint) {
+                    case "employees_email_key" -> "Pracownik z tym adresem email już istnieje";
+                    case "departments_name_key" -> "Departament o tej nazwie już istnieje";
+                    case "employees_department_id_fkey" ->
+                            "Nie można usunąć departamentu, w którym są pracownicy";
+                    case null, default -> {
+                        log.warn("Unmapped data integrity violation", exception);
+                        yield "Operacja narusza spójność danych";
+                    }
+                };
         return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, detail);
     }
 
     @ExceptionHandler
     ProblemDetail handleUnexpected(Exception exception) {
         log.error("Unexpected error", exception);
-        return ProblemDetail.forStatusAndDetail(HttpStatus.INTERNAL_SERVER_ERROR, "Wystąpił nieoczekiwany błąd");
+        return ProblemDetail.forStatusAndDetail(
+                HttpStatus.INTERNAL_SERVER_ERROR, "Wystąpił nieoczekiwany błąd");
     }
 }

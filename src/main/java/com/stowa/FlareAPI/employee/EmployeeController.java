@@ -29,7 +29,10 @@ class EmployeeController {
             @RequestParam(defaultValue = "") String query,
             @RequestParam(required = false) EmployeeStatus status,
             @RequestParam(required = false) Integer departmentId,
-            @PageableDefault(size = 20, sort = {"lastName", "firstName"}) Pageable pageable) {
+            @PageableDefault(
+                            size = 20,
+                            sort = {"lastName", "firstName"})
+                    Pageable pageable) {
         return new PagedModel<>(employeeService.search(query, status, departmentId, pageable));
     }
 
