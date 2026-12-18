@@ -1,32 +1,33 @@
-package com.stowa.FlareAPI.repository;
+package com.stowa.FlareAPI.employee;
 
-import com.stowa.FlareAPI.model.entity.Employee;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
-import org.springframework.data.repository.query.Param;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.util.List;
-import java.util.Optional;
 
-public interface EmployeeRepository extends JpaRepository<Employee, Long> {
+interface EmployeeRepository extends JpaRepository<Employee, Long> {
 
-    @Transactional
-    void deleteEmployeeById(Long id);
-    Optional<Employee> findEmployeeById(Long id);
+    @Override
+    @EntityGraph(attributePaths = "department")
+    List<Employee> findAll();
 
+    @EntityGraph(attributePaths = "department")
     List<Employee> findByDepartmentId(Integer departmentId);
 
-    List<Employee> findByStatus(Employee.EmployeeStatus status);
+    @EntityGraph(attributePaths = "department")
+    List<Employee> findByStatus(EmployeeStatus status);
 
+    @EntityGraph(attributePaths = "department")
     List<Employee> findByHireDateBetween(LocalDate startDate, LocalDate endDate);
 
+    @EntityGraph(attributePaths = "department")
     @Query("""
             select e from Employee e
             where lower(e.name) like lower(concat('%', :query, '%'))
                or lower(e.email) like lower(concat('%', :query, '%'))
                or lower(e.jobTitle) like lower(concat('%', :query, '%'))
             """)
-    List<Employee> search(@Param("query") String query);
+    List<Employee> search(String query);
 }

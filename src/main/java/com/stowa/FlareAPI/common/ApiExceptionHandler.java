@@ -39,6 +39,7 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
         var detail = switch (constraint) {
             case "employees_email_key" -> "Pracownik z tym adresem email już istnieje";
             case "departments_name_key" -> "Departament o tej nazwie już istnieje";
+            case "employees_department_id_fkey" -> "Nie można usunąć departamentu, w którym są pracownicy";
             case null, default -> {
                 log.warn("Unmapped data integrity violation", exception);
                 yield "Operacja narusza spójność danych";
