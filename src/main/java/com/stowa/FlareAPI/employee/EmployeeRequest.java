@@ -10,7 +10,8 @@ import jakarta.validation.constraints.Past;
 import java.time.LocalDate;
 
 public record EmployeeRequest(
-        @NotBlank(message = "Imię i nazwisko są wymagane") String name,
+        @NotBlank(message = "Imię jest wymagane") String firstName,
+        @NotBlank(message = "Nazwisko jest wymagane") String lastName,
         @NotBlank(message = "Email jest wymagany") @Email(message = "Niepoprawny format adresu email") String email,
         String phone,
         @NotBlank(message = "Stanowisko jest wymagane") String jobTitle,
@@ -23,7 +24,8 @@ public record EmployeeRequest(
     public record DepartmentReference(@NotNull(message = "Departament jest wymagany") Integer id) {}
 
     void applyTo(Employee employee, Department department) {
-        employee.setName(name);
+        employee.setFirstName(firstName.strip());
+        employee.setLastName(lastName.strip());
         employee.setEmail(email);
         employee.setPhone(phone);
         employee.setJobTitle(jobTitle);

@@ -11,7 +11,7 @@ interface EmployeeRepository extends JpaRepository<Employee, Long> {
     @EntityGraph(attributePaths = "department")
     @Query("""
             select e from Employee e
-            where (lower(e.name) like lower(concat('%', :query, '%'))
+            where (lower(concat(e.firstName, ' ', e.lastName)) like lower(concat('%', :query, '%'))
                    or lower(e.email) like lower(concat('%', :query, '%'))
                    or lower(e.jobTitle) like lower(concat('%', :query, '%')))
               and (:status is null or e.status = :status)
