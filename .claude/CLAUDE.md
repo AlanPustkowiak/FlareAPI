@@ -30,7 +30,7 @@ src/main/resources/
   db/migration/           Flyway migrations V<n>__<description>.sql
 ```
 
-The current code is still organized by layer (`controller/`, `service/`…). New code goes in by area, and the existing code moves over when its area is touched.
+All code is organized by area (`auth/`, `employee/`, `department/`); never add layer packages like `controller/` or `service/`.
 
 ## Rules
 
