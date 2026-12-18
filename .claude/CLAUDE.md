@@ -10,8 +10,9 @@ The REST API for Flare, an internal HR/CRM system for the company. Java 27, Spri
 | `./mvnw spring-boot:run`   | API at http://localhost:8080/api                                |
 | `./mvnw test`              | tests (integration tests use Testcontainers, so Docker is needed) |
 | `./mvnw verify`            | full build with tests                                           |
+| `./mvnw spotless:apply`   | format Java code (google-java-format, AOSP style); `verify` fails on unformatted code |
 
-Before finishing any task: `./mvnw verify` must pass with no errors and no new warnings.
+Before finishing any task: run `./mvnw spotless:apply`, then `./mvnw verify` must pass with no errors and no new warnings.
 
 ## Structure
 

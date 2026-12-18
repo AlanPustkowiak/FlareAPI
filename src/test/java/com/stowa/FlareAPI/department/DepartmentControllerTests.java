@@ -1,5 +1,11 @@
 package com.stowa.FlareAPI.department;
 
+import static com.stowa.FlareAPI.ApiFixtures.assertProblem;
+import static com.stowa.FlareAPI.ApiFixtures.departmentJson;
+import static com.stowa.FlareAPI.ApiFixtures.unique;
+import static com.stowa.FlareAPI.ApiFixtures.uniqueEmail;
+import static org.assertj.core.api.Assertions.assertThat;
+
 import com.stowa.FlareAPI.ApiFixtures;
 import com.stowa.FlareAPI.ApiTest;
 import org.junit.jupiter.api.BeforeEach;
@@ -8,17 +14,10 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 
-import static com.stowa.FlareAPI.ApiFixtures.assertProblem;
-import static com.stowa.FlareAPI.ApiFixtures.departmentJson;
-import static com.stowa.FlareAPI.ApiFixtures.unique;
-import static com.stowa.FlareAPI.ApiFixtures.uniqueEmail;
-import static org.assertj.core.api.Assertions.assertThat;
-
 @ApiTest
 class DepartmentControllerTests {
 
-    @Autowired
-    MockMvcTester mvc;
+    @Autowired MockMvcTester mvc;
 
     ApiFixtures api;
 
@@ -71,7 +70,10 @@ class DepartmentControllerTests {
 
         var result = mvc.delete().uri("/api/departments/{id}", id).exchange();
 
-        assertProblem(result, HttpStatus.CONFLICT, "Nie można usunąć departamentu, w którym są pracownicy");
+        assertProblem(
+                result,
+                HttpStatus.CONFLICT,
+                "Nie można usunąć departamentu, w którym są pracownicy");
         assertThat(mvc.get().uri("/api/employees/{id}", employeeId)).hasStatusOk();
     }
 }
