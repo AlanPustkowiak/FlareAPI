@@ -13,6 +13,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
@@ -138,6 +139,75 @@ class AuthTests {
                 .hasStatus(HttpStatus.UNAUTHORIZED);
     }
 
+    @Test
+    void temporaryPasswordOnlyAllowsChangingIt() {
+        var email = uniqueEmail();
+        createAccount(api.createEmployee(api.createDepartment(), email), "haslo-od-admina", true);
+        var session = session(login(email, "haslo-od-admina"));
+
+        assertThat(mvc.get().uri("/api/employees").cookie(session)).hasStatus(HttpStatus.FORBIDDEN);
+        assertThat(mvc.get().uri("/api/auth/me").cookie(session))
+                .bodyJson()
+                .extractingPath("$.mustChangePassword")
+                .isEqualTo(true);
+
+        assertThat(changePassword(session, "haslo-od-admina", "moje-nowe-haslo"))
+                .hasStatus(HttpStatus.NO_CONTENT);
+
+        assertThat(mvc.get().uri("/api/employees").cookie(session)).hasStatusOk();
+        assertThat(mvc.get().uri("/api/auth/me").cookie(session))
+                .bodyJson()
+                .extractingPath("$.mustChangePassword")
+                .isEqualTo(false);
+        assertThat(login(email, "haslo-od-admina")).hasStatus(HttpStatus.UNAUTHORIZED);
+        assertThat(login(email, "moje-nowe-haslo")).hasStatus(HttpStatus.NO_CONTENT);
+    }
+
+    @Test
+    void changingPasswordSignsOutOtherSessions() {
+        var email = uniqueEmail();
+        createAccount(api.createEmployee(api.createDepartment(), email), "stare-haslo-jana");
+        var laptop = session(login(email, "stare-haslo-jana"));
+        var phone = session(login(email, "stare-haslo-jana"));
+
+        assertThat(changePassword(laptop, "stare-haslo-jana", "nowe-haslo-jana"))
+                .hasStatus(HttpStatus.NO_CONTENT);
+
+        assertThat(mvc.get().uri("/api/auth/me").cookie(laptop)).hasStatusOk();
+        assertThat(mvc.get().uri("/api/auth/me").cookie(phone)).hasStatus(HttpStatus.UNAUTHORIZED);
+    }
+
+    @Test
+    void newPasswordMustBeSafe() {
+        var email = uniqueEmail();
+        createAccount(api.createEmployee(api.createDepartment(), email), "obecne-haslo");
+        var session = session(login(email, "obecne-haslo"));
+
+        assertProblem(
+                changePassword(session, "zle-haslo", "moje-nowe-haslo"),
+                HttpStatus.BAD_REQUEST,
+                "Obecne hasło jest nieprawidłowe");
+        assertProblem(
+                changePassword(session, "obecne-haslo", "obecne-haslo"),
+                HttpStatus.BAD_REQUEST,
+                "Nowe hasło musi się różnić od obecnego");
+        assertProblem(
+                changePassword(session, "obecne-haslo", email.split("@")[0].toUpperCase() + "1"),
+                HttpStatus.BAD_REQUEST,
+                "Hasło nie może zawierać adresu email");
+        assertProblem(
+                changePassword(session, "obecne-haslo", "żółć".repeat(10)),
+                HttpStatus.BAD_REQUEST,
+                "Hasło jest za długie");
+        var tooShort = changePassword(session, "obecne-haslo", "krotkie");
+        assertProblem(tooShort, HttpStatus.BAD_REQUEST, "Niepoprawne dane");
+        assertThat(tooShort)
+                .bodyJson()
+                .extractingPath("$.errors[0].message")
+                .isEqualTo("Nowe hasło musi mieć co najmniej 12 znaków");
+        assertThat(login(email, "obecne-haslo")).hasStatus(HttpStatus.NO_CONTENT);
+    }
+
     private MvcTestResult login(String email, String password) {
         return mvc.post()
                 .uri("/api/auth/login")
@@ -152,11 +222,31 @@ class AuthTests {
         return login.getResponse().getCookie("SESSION");
     }
 
+    private MvcTestResult changePassword(Cookie session, String current, String next) {
+        return mvc.put()
+                .uri("/api/auth/password")
+                .cookie(session)
+                .with(xsrfToken())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(
+                        """
+                        {"currentPassword": "%s", "newPassword": "%s"}
+                        """
+                                .formatted(current, next))
+                .exchange();
+    }
+
     private void createAccount(long employeeId, String password) {
+        createAccount(employeeId, password, false);
+    }
+
+    private void createAccount(long employeeId, String password, boolean mustChangePassword) {
         jdbc.sql(
-                        "INSERT INTO user_accounts (employee_id, password_hash, role) VALUES (?, ?,"
-                                + " 'EMPLOYEE')")
-                .params(employeeId, passwordEncoder.encode(password))
+                        """
+                        INSERT INTO user_accounts (employee_id, password_hash, role, must_change_password)
+                        VALUES (?, ?, 'EMPLOYEE', ?)
+                        """)
+                .params(employeeId, passwordEncoder.encode(password), mustChangePassword)
                 .update();
     }
 }

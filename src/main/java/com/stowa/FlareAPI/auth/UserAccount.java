@@ -46,4 +46,8 @@ class UserAccount {
     private Instant lockedUntil;
 
     private Instant lastLoginAt;
+
+    String getLogin() {
+        return employee == null ? email : employee.getEmail();
+    }
 }
