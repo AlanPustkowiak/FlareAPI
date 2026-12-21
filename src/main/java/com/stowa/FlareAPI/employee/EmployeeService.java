@@ -51,26 +51,55 @@ class EmployeeService {
     }
 
     EmployeeResponse findById(Long id) {
-        return EmployeeResponse.from(getById(id));
+        return employeeRepository
+                .findWithDetailsById(id)
+                .map(EmployeeResponse::from)
+                .orElseThrow(() ->
+                        new ResponseStatusException(
+                                HttpStatus.NOT_FOUND, "Nie znaleziono pracownika"));
     }
 
     @Transactional
     EmployeeResponse create(EmployeeRequest request) {
         var employee = new Employee();
-        request.applyTo(employee, departmentService.getById(request.department().id()));
+        request.applyTo(
+                employee,
+                departmentService.getById(request.department().id()),
+                resolveManager(request.manager(), null));
         return EmployeeResponse.from(employeeRepository.save(employee));
     }
 
     @Transactional
     EmployeeResponse update(Long id, EmployeeRequest request) {
         var employee = getById(id);
-        request.applyTo(employee, departmentService.getById(request.department().id()));
+        request.applyTo(
+                employee,
+                departmentService.getById(request.department().id()),
+                resolveManager(request.manager(), id));
         return EmployeeResponse.from(employee);
     }
 
     @Transactional
     void delete(Long id) {
         employeeRepository.delete(getById(id));
+    }
+
+    private Employee resolveManager(EmployeeReference reference, Long employeeId) {
+        if (reference == null) {
+            return null;
+        }
+        if (employeeId != null && employeeId.equals(reference.id())) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST, "Pracownik nie może być swoim własnym przełożonym");
+        }
+        var manager = getById(reference.id());
+        if (employeeId != null
+                && employeeRepository.hasInManagerChain(manager.getId(), employeeId)) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Wybrany przełożony tworzy cykl w strukturze podległości");
+        }
+        return manager;
     }
 
     private Employee getById(Long id) {

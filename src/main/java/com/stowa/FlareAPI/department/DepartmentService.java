@@ -1,5 +1,8 @@
 package com.stowa.FlareAPI.department;
 
+import com.stowa.FlareAPI.employee.Employee;
+import com.stowa.FlareAPI.employee.EmployeeReference;
+import com.stowa.FlareAPI.employee.EmployeeRepository;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -13,6 +16,7 @@ import org.springframework.web.server.ResponseStatusException;
 public class DepartmentService {
 
     private final DepartmentRepository departmentRepository;
+    private final EmployeeRepository employeeRepository;
 
     public List<DepartmentResponse> findAll() {
         return departmentRepository.findAll().stream().map(DepartmentResponse::from).toList();
@@ -25,14 +29,14 @@ public class DepartmentService {
     @Transactional
     public DepartmentResponse create(DepartmentRequest request) {
         var department = new Department();
-        request.applyTo(department);
+        request.applyTo(department, resolveHead(request.head()));
         return DepartmentResponse.from(departmentRepository.save(department));
     }
 
     @Transactional
     public DepartmentResponse update(Integer id, DepartmentRequest request) {
         var department = getById(id);
-        request.applyTo(department);
+        request.applyTo(department, resolveHead(request.head()));
         return DepartmentResponse.from(department);
     }
 
@@ -47,5 +51,16 @@ public class DepartmentService {
                 .orElseThrow(() ->
                         new ResponseStatusException(
                                 HttpStatus.NOT_FOUND, "Nie znaleziono departamentu"));
+    }
+
+    private Employee resolveHead(EmployeeReference reference) {
+        if (reference == null) {
+            return null;
+        }
+        return employeeRepository
+                .findById(reference.id())
+                .orElseThrow(() ->
+                        new ResponseStatusException(
+                                HttpStatus.NOT_FOUND, "Nie znaleziono pracownika"));
     }
 }

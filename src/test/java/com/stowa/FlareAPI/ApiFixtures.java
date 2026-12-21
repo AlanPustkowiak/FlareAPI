@@ -64,19 +64,39 @@ public record ApiFixtures(MockMvcTester mvc) {
                         firstName, lastName, uniqueEmail(), departmentId, EmployeeStatus.ACTIVE));
     }
 
+    public long createEmployeeWithManager(int departmentId, Long managerId) {
+        return createEmployee(employeeJson(uniqueEmail(), departmentId, managerId));
+    }
+
     private long createEmployee(String json) {
         return idOf(send(mvc.post().uri("/api/employees"), json)).longValue();
     }
 
     public static String departmentJson(String name) {
+        return departmentJson(name, null);
+    }
+
+    public static String departmentJson(String name, Long headId) {
+        var head =
+                headId == null
+                        ? "null"
+                        : """
+                        {"id": %d}\
+                        """
+                                .formatted(headId);
         return """
-        {"name": "%s", "description": null}
+        {"name": "%s", "description": null, "head": %s}
         """
-                .formatted(name);
+                .formatted(name, head);
     }
 
     public static String employeeJson(String email, int departmentId) {
-        return employeeJson("Jan", "Kowalski", email, departmentId, EmployeeStatus.ACTIVE);
+        return employeeJson(email, departmentId, null);
+    }
+
+    public static String employeeJson(String email, int departmentId, Long managerId) {
+        return employeeJson(
+                "Jan", "Kowalski", email, departmentId, EmployeeStatus.ACTIVE, managerId);
     }
 
     private static String employeeJson(
@@ -85,12 +105,29 @@ public record ApiFixtures(MockMvcTester mvc) {
             String email,
             int departmentId,
             EmployeeStatus status) {
+        return employeeJson(firstName, lastName, email, departmentId, status, null);
+    }
+
+    private static String employeeJson(
+            String firstName,
+            String lastName,
+            String email,
+            int departmentId,
+            EmployeeStatus status,
+            Long managerId) {
+        var manager =
+                managerId == null
+                        ? "null"
+                        : """
+                        {"id": %d}\
+                        """
+                                .formatted(managerId);
         return """
         {"firstName": "%s", "lastName": "%s", "email": "%s", "phone": "", "jobTitle": "Tester",
-         "dateOfBirth": null, "department": {"id": %d}, "workLocation": "", "hireDate": "2026-01-02",
-         "status": "%s"}
+         "dateOfBirth": null, "department": {"id": %d}, "manager": %s, "workLocation": "",
+         "hireDate": "2026-01-02", "status": "%s"}
         """
-                .formatted(firstName, lastName, email, departmentId, status);
+                .formatted(firstName, lastName, email, departmentId, manager, status);
     }
 
     public static String uniqueEmail() {

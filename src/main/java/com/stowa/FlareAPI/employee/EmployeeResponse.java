@@ -12,6 +12,7 @@ public record EmployeeResponse(
         String jobTitle,
         LocalDate dateOfBirth,
         DepartmentResponse department,
+        EmployeeSummary manager,
         String workLocation,
         LocalDate hireDate,
         EmployeeStatus status) {
@@ -26,6 +27,7 @@ public record EmployeeResponse(
                 employee.getJobTitle(),
                 employee.getDateOfBirth(),
                 DepartmentResponse.from(employee.getDepartment()),
+                EmployeeSummary.from(employee.getManager()),
                 employee.getWorkLocation(),
                 employee.getHireDate(),
                 employee.getStatus());

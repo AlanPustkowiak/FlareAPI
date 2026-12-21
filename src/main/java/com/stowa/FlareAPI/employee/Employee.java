@@ -41,6 +41,9 @@ public class Employee {
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     private Department department;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    private Employee manager;
+
     private String workLocation;
 
     private LocalDate hireDate;

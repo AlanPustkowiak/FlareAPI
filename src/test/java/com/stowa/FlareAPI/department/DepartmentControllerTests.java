@@ -68,6 +68,59 @@ class DepartmentControllerTests {
     }
 
     @Test
+    void assignsAndClearsDepartmentHead() {
+        var id = api.createDepartment();
+        var headId = api.createEmployee(id, "Anna", "Kierownik");
+        var name = unique("Rozwój");
+
+        var updated =
+                api.send(mvc.put().uri("/api/departments/{id}", id), departmentJson(name, headId));
+
+        assertThat(updated).hasStatusOk();
+        assertThat(updated).bodyJson().extractingPath("$.head.id").isEqualTo((int) headId);
+        assertThat(updated).bodyJson().extractingPath("$.head.firstName").isEqualTo("Anna");
+        assertThat(updated).bodyJson().extractingPath("$.head.lastName").isEqualTo("Kierownik");
+        assertThat(mvc.get().uri("/api/departments"))
+                .hasStatusOk()
+                .bodyJson()
+                .extractingPath("$[?(@.id == %d)].head.id".formatted(id))
+                .asArray()
+                .containsExactly((int) headId);
+
+        var cleared =
+                api.send(mvc.put().uri("/api/departments/{id}", id), departmentJson(name, null));
+        assertThat(cleared).hasStatusOk().bodyJson().extractingPath("$.head").isNull();
+    }
+
+    @Test
+    void unknownHeadReturnsNotFound() {
+        var result =
+                api.send(
+                        mvc.post().uri("/api/departments"),
+                        departmentJson(unique("HR"), Long.MAX_VALUE));
+
+        assertProblem(result, HttpStatus.NOT_FOUND, "Nie znaleziono pracownika");
+    }
+
+    @Test
+    void deletingHeadClearsDepartmentReference() {
+        var deptId = api.createDepartment();
+        var otherDeptId = api.createDepartment();
+        var headId = api.createEmployee(otherDeptId, "Jan", "Dyrektor");
+        api.send(
+                mvc.put().uri("/api/departments/{id}", deptId),
+                departmentJson(unique("Finanse"), headId));
+
+        assertThat(mvc.delete().uri("/api/employees/{id}", headId).with(xsrfToken()))
+                .hasStatus(HttpStatus.NO_CONTENT);
+        assertThat(mvc.get().uri("/api/departments/{id}", deptId))
+                .hasStatusOk()
+                .bodyJson()
+                .extractingPath("$.head")
+                .isNull();
+    }
+
+    @Test
     void deleteWithEmployeesReturnsConflictAndKeepsEmployees() {
         var id = api.createDepartment();
         var employeeId = api.createEmployee(id, uniqueEmail());
