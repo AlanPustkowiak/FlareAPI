@@ -125,6 +125,89 @@ class EmployeeControllerTests {
                 .extractingPath("$.content[*].lastName")
                 .asArray()
                 .containsExactly("Kowalska");
+        assertThat(list("departmentId", departmentId, "query", "kowalska anna"))
+                .bodyJson()
+                .extractingPath("$.content[*].lastName")
+                .asArray()
+                .containsExactly("Kowalska");
+    }
+
+    @Test
+    void assignsChangesAndClearsManager() {
+        var managerId = api.createEmployee(departmentId, "Anna", "Nowak");
+        var created =
+                api.send(
+                        mvc.post().uri("/api/employees"),
+                        employeeJson(uniqueEmail(), departmentId, managerId));
+
+        assertThat(created).hasStatus(HttpStatus.CREATED);
+        assertThat(created).bodyJson().extractingPath("$.manager.id").isEqualTo((int) managerId);
+        assertThat(created).bodyJson().extractingPath("$.manager.firstName").isEqualTo("Anna");
+        assertThat(created).bodyJson().extractingPath("$.manager.lastName").isEqualTo("Nowak");
+        assertThat(created).bodyJson().extractingPath("$.manager.jobTitle").isEqualTo("Tester");
+
+        var employeeId = api.createEmployeeWithManager(departmentId, managerId);
+        var cleared =
+                api.send(
+                        mvc.put().uri("/api/employees/{id}", employeeId),
+                        employeeJson(uniqueEmail(), departmentId, null));
+
+        assertThat(cleared).hasStatusOk();
+        assertThat(cleared).bodyJson().extractingPath("$.manager").isNull();
+    }
+
+    @Test
+    void rejectsSelfAsManager() {
+        var id = api.createEmployee(departmentId, uniqueEmail());
+
+        var result =
+                api.send(
+                        mvc.put().uri("/api/employees/{id}", id),
+                        employeeJson(uniqueEmail(), departmentId, id));
+
+        assertProblem(
+                result, HttpStatus.BAD_REQUEST, "Pracownik nie może być swoim własnym przełożonym");
+    }
+
+    @Test
+    void rejectsManagerCycle() {
+        var ceo = api.createEmployee(departmentId, "Jan", "Prezes");
+        var lead = api.createEmployeeWithManager(departmentId, ceo);
+        var dev = api.createEmployeeWithManager(departmentId, lead);
+
+        var result =
+                api.send(
+                        mvc.put().uri("/api/employees/{id}", ceo),
+                        employeeJson(uniqueEmail(), departmentId, dev));
+
+        assertProblem(
+                result,
+                HttpStatus.BAD_REQUEST,
+                "Wybrany przełożony tworzy cykl w strukturze podległości");
+    }
+
+    @Test
+    void unknownManagerReturnsNotFound() {
+        var result =
+                api.send(
+                        mvc.post().uri("/api/employees"),
+                        employeeJson(uniqueEmail(), departmentId, Long.MAX_VALUE));
+
+        assertProblem(result, HttpStatus.NOT_FOUND, "Nie znaleziono pracownika");
+    }
+
+    @Test
+    void deletingManagerClearsSubordinateReference() {
+        var managerId = api.createEmployee(departmentId, "Anna", "Nowak");
+        var subordinateId = api.createEmployeeWithManager(departmentId, managerId);
+
+        assertThat(mvc.delete().uri("/api/employees/{id}", managerId).with(xsrfToken()))
+                .hasStatus(HttpStatus.NO_CONTENT);
+        assertThat(mvc.get().uri("/api/employees/{id}", subordinateId))
+                .hasStatusOk()
+                .bodyJson()
+                .extractingPath("$.manager")
+                .isNull();
     }
 
     @Test
