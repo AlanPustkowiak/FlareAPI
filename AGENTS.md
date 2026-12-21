@@ -34,7 +34,7 @@ All code is organized by area (`auth/`, `employee/`, `department/`); never add l
 
 ## Rules
 
-The detailed rules are in `.claude/rules/` and load automatically:
+The detailed rules are in `.agents/rules/` and load automatically:
 
 - `principles.md`: general principles (minimal code, quality, language)
 - `java-spring.md`: Java 27 / Spring Boot 4 standards
@@ -42,4 +42,4 @@ The detailed rules are in `.claude/rules/` and load automatically:
 
 ## Working with the frontend
 
-Before changing `../Flare`, read `../Flare/.claude/CLAUDE.md` and `../Flare/.claude/rules/`. They don't load automatically from this repo. Change the API contract (endpoints, DTOs, status codes, error format) on both sides in a single step: the frontend TS types live in `../Flare/src/app/features/*/<area>.ts`.
+Before changing `../Flare`, read `../Flare/AGENTS.md` and `../Flare/.agents/rules/`. They don't load automatically from this repo. Change the API contract (endpoints, DTOs, status codes, error format) on both sides in a single step: the frontend TS types live in `../Flare/src/app/features/*/<area>.ts`.
