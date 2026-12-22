@@ -197,7 +197,11 @@ class AuthTests {
                 .extractingPath("$.mustChangePassword")
                 .isEqualTo(true);
 
-        assertThat(changePassword(session, "haslo-od-admina", "moje-nowe-haslo"))
+        assertProblem(
+                changePassword(session, null, "haslo-od-admina"),
+                HttpStatus.BAD_REQUEST,
+                "Nowe hasło musi się różnić od obecnego");
+        assertThat(changePassword(session, null, "moje-nowe-haslo"))
                 .hasStatus(HttpStatus.NO_CONTENT);
 
         assertThat(mvc.get().uri("/api/employees").cookie(session)).hasStatusOk();
@@ -229,6 +233,10 @@ class AuthTests {
         createAccount(api.createEmployee(api.createDepartment(), email), "obecne-haslo");
         var session = session(login(email, "obecne-haslo"));
 
+        assertProblem(
+                changePassword(session, null, "moje-nowe-haslo"),
+                HttpStatus.BAD_REQUEST,
+                "Podaj obecne hasło");
         assertProblem(
                 changePassword(session, "zle-haslo", "moje-nowe-haslo"),
                 HttpStatus.BAD_REQUEST,
@@ -269,6 +277,7 @@ class AuthTests {
     }
 
     private MvcTestResult changePassword(Cookie session, String current, String next) {
+        var currentJson = current == null ? "null" : "\"" + current + "\"";
         return mvc.put()
                 .uri("/api/auth/password")
                 .cookie(session)
@@ -276,9 +285,9 @@ class AuthTests {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(
                         """
-                        {"currentPassword": "%s", "newPassword": "%s"}
+                        {"currentPassword": %s, "newPassword": "%s"}
                         """
-                                .formatted(current, next))
+                                .formatted(currentJson, next))
                 .exchange();
     }
 

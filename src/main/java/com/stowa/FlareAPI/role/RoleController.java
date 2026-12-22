@@ -17,40 +17,45 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequestMapping("/api")
-@PreAuthorize("hasAuthority('ROLES_MANAGE')")
 @RequiredArgsConstructor
 class RoleController {
 
     private final RoleService roleService;
 
     @GetMapping("/permissions")
+    @PreAuthorize("hasAuthority('ROLES_MANAGE')")
     List<PermissionResponse> permissions() {
         return roleService.permissions();
     }
 
     @GetMapping("/roles")
+    @PreAuthorize("hasAnyAuthority('ROLES_MANAGE', 'ACCOUNTS_MANAGE', 'PASSWORDS_RESET')")
     List<RoleResponse> findAll() {
         return roleService.findAll();
     }
 
     @GetMapping("/roles/{id}")
+    @PreAuthorize("hasAuthority('ROLES_MANAGE')")
     RoleResponse findById(@PathVariable Long id) {
         return roleService.findById(id);
     }
 
     @PostMapping("/roles")
     @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("hasAuthority('ROLES_MANAGE')")
     RoleResponse create(@Valid @RequestBody RoleRequest request) {
         return roleService.create(request);
     }
 
     @PutMapping("/roles/{id}")
+    @PreAuthorize("hasAuthority('ROLES_MANAGE')")
     RoleResponse update(@PathVariable Long id, @Valid @RequestBody RoleRequest request) {
         return roleService.update(id, request);
     }
 
     @DeleteMapping("/roles/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
+    @PreAuthorize("hasAuthority('ROLES_MANAGE')")
     void delete(@PathVariable Long id) {
         roleService.delete(id);
     }

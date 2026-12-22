@@ -57,6 +57,8 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
                     case "idx_roles_name_lower" -> "Rola o tej nazwie już istnieje";
                     case "user_account_roles_role_id_fkey" ->
                             "Nie można usunąć roli przypisanej do kont użytkowników";
+                    case "user_accounts_employee_id_key" ->
+                            "Ten pracownik ma już konto użytkownika";
                     case null, default -> {
                         log.warn("Unmapped data integrity violation", exception);
                         yield "Operacja narusza spójność danych";

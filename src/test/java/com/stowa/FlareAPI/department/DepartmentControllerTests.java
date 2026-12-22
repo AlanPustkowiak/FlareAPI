@@ -6,6 +6,7 @@ import static com.stowa.FlareAPI.ApiFixtures.unique;
 import static com.stowa.FlareAPI.ApiFixtures.uniqueEmail;
 import static com.stowa.FlareAPI.ApiFixtures.xsrfToken;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 
 import com.stowa.FlareAPI.ApiFixtures;
 import com.stowa.FlareAPI.ApiTest;
@@ -13,11 +14,12 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 
 @ApiTest
-@WithMockUser
+@WithMockUser(authorities = {"DEPARTMENTS_WRITE", "EMPLOYEES_WRITE"})
 class DepartmentControllerTests {
 
     @Autowired MockMvcTester mvc;
@@ -132,5 +134,42 @@ class DepartmentControllerTests {
                 HttpStatus.CONFLICT,
                 "Nie można usunąć departamentu, w którym są pracownicy");
         assertThat(mvc.get().uri("/api/employees/{id}", employeeId)).hasStatusOk();
+    }
+
+    @Test
+    void requiresDepartmentsWriteForMutationsButAllowsReadsForAnyUser() {
+        var id = api.createDepartment();
+        var regularUser = user("42").authorities(() -> "EMPLOYEES_READ_ALL");
+
+        assertThat(mvc.get().uri("/api/departments").with(regularUser)).hasStatusOk();
+        assertThat(mvc.get().uri("/api/departments/{id}", id).with(regularUser)).hasStatusOk();
+        assertProblem(
+                mvc.post()
+                        .uri("/api/departments")
+                        .with(regularUser)
+                        .with(xsrfToken())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(departmentJson(unique("Bez uprawnień")))
+                        .exchange(),
+                HttpStatus.FORBIDDEN,
+                "Brak uprawnień do wykonania tej operacji");
+        assertProblem(
+                mvc.put()
+                        .uri("/api/departments/{id}", id)
+                        .with(regularUser)
+                        .with(xsrfToken())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(departmentJson(unique("Zmiana")))
+                        .exchange(),
+                HttpStatus.FORBIDDEN,
+                "Brak uprawnień do wykonania tej operacji");
+        assertProblem(
+                mvc.delete()
+                        .uri("/api/departments/{id}", id)
+                        .with(regularUser)
+                        .with(xsrfToken())
+                        .exchange(),
+                HttpStatus.FORBIDDEN,
+                "Brak uprawnień do wykonania tej operacji");
     }
 }

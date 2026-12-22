@@ -5,6 +5,7 @@ import static com.stowa.FlareAPI.ApiFixtures.employeeJson;
 import static com.stowa.FlareAPI.ApiFixtures.uniqueEmail;
 import static com.stowa.FlareAPI.ApiFixtures.xsrfToken;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 
 import com.stowa.FlareAPI.ApiFixtures;
 import com.stowa.FlareAPI.ApiTest;
@@ -12,15 +13,20 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
 
 @ApiTest
-@WithMockUser
+@WithMockUser(authorities = {"EMPLOYEES_READ_ALL", "EMPLOYEES_WRITE"})
 class EmployeeControllerTests {
 
     @Autowired MockMvcTester mvc;
+    @Autowired JdbcClient jdbc;
+    @Autowired PasswordEncoder passwordEncoder;
 
     ApiFixtures api;
     int departmentId;
@@ -313,5 +319,110 @@ class EmployeeControllerTests {
                 mvc.get().uri("/api/employees/{id}", Long.MAX_VALUE).exchange(),
                 HttpStatus.NOT_FOUND,
                 "Nie znaleziono pracownika");
+    }
+
+    @Test
+    void requiresEmployeesWriteForMutations() {
+        var id = api.createEmployee(departmentId, uniqueEmail());
+        var reader = user("42").authorities(() -> "EMPLOYEES_READ_ALL");
+
+        assertThat(mvc.get().uri("/api/employees").with(reader)).hasStatusOk();
+        assertThat(mvc.get().uri("/api/employees/{id}", id).with(reader)).hasStatusOk();
+        assertProblem(
+                mvc.post()
+                        .uri("/api/employees")
+                        .with(reader)
+                        .with(xsrfToken())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(employeeJson(uniqueEmail(), departmentId))
+                        .exchange(),
+                HttpStatus.FORBIDDEN,
+                "Brak uprawnień do wykonania tej operacji");
+        assertProblem(
+                mvc.put()
+                        .uri("/api/employees/{id}", id)
+                        .with(reader)
+                        .with(xsrfToken())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(employeeJson(uniqueEmail(), departmentId))
+                        .exchange(),
+                HttpStatus.FORBIDDEN,
+                "Brak uprawnień do wykonania tej operacji");
+        assertProblem(
+                mvc.delete()
+                        .uri("/api/employees/{id}", id)
+                        .with(reader)
+                        .with(xsrfToken())
+                        .exchange(),
+                HttpStatus.FORBIDDEN,
+                "Brak uprawnień do wykonania tej operacji");
+    }
+
+    @Test
+    void restrictsEmployeeReadsToSelfAndSubordinateTreeWithoutReadAll() {
+        var managerId = api.createEmployee(departmentId, "Anna", "Kierownik");
+        var directSubordinateId = api.createEmployeeWithManager(departmentId, managerId);
+        var indirectSubordinateId =
+                api.createEmployeeWithManager(departmentId, directSubordinateId);
+        var peerId = api.createEmployee(departmentId, "Piotr", "Obcy");
+
+        var managerAccountId = createEmployeeAccount(managerId);
+        var leafAccountId = createEmployeeAccount(indirectSubordinateId);
+
+        var managerUser = user(String.valueOf(managerAccountId)).authorities();
+        var managerList =
+                mvc.get()
+                        .uri("/api/employees")
+                        .param("departmentId", String.valueOf(departmentId))
+                        .with(managerUser)
+                        .exchange();
+        assertThat(managerList)
+                .hasStatusOk()
+                .bodyJson()
+                .extractingPath("$.content[*].id")
+                .asArray()
+                .containsExactlyInAnyOrder(
+                        (int) managerId, (int) directSubordinateId, (int) indirectSubordinateId);
+        assertThat(mvc.get().uri("/api/employees/{id}", managerId).with(managerUser)).hasStatusOk();
+        assertThat(mvc.get().uri("/api/employees/{id}", directSubordinateId).with(managerUser))
+                .hasStatusOk();
+        assertThat(mvc.get().uri("/api/employees/{id}", indirectSubordinateId).with(managerUser))
+                .hasStatusOk();
+        assertProblem(
+                mvc.get().uri("/api/employees/{id}", peerId).with(managerUser).exchange(),
+                HttpStatus.FORBIDDEN,
+                "Brak uprawnień do wykonania tej operacji");
+
+        var leafUser = user(String.valueOf(leafAccountId)).authorities();
+        var leafList =
+                mvc.get()
+                        .uri("/api/employees")
+                        .param("departmentId", String.valueOf(departmentId))
+                        .with(leafUser)
+                        .exchange();
+        assertThat(leafList)
+                .hasStatusOk()
+                .bodyJson()
+                .extractingPath("$.content[*].id")
+                .asArray()
+                .containsExactly((int) indirectSubordinateId);
+        assertThat(mvc.get().uri("/api/employees/{id}", indirectSubordinateId).with(leafUser))
+                .hasStatusOk();
+        assertProblem(
+                mvc.get().uri("/api/employees/{id}", managerId).with(leafUser).exchange(),
+                HttpStatus.FORBIDDEN,
+                "Brak uprawnień do wykonania tej operacji");
+    }
+
+    private long createEmployeeAccount(long employeeId) {
+        return jdbc.sql(
+                        """
+                        INSERT INTO user_accounts (employee_id, password_hash)
+                        VALUES (?, ?)
+                        RETURNING id
+                        """)
+                .params(employeeId, passwordEncoder.encode("haslo-testowe-123"))
+                .query(Long.class)
+                .single();
     }
 }
