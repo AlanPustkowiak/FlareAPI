@@ -1,9 +1,10 @@
 package com.stowa.FlareAPI.auth;
 
+import com.stowa.FlareAPI.role.Permission;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.List;
+import java.util.ArrayList;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.event.EventListener;
 import org.springframework.http.HttpStatus;
@@ -50,11 +51,11 @@ class AccountService implements UserDetailsService {
                 accountRepository
                         .findByLogin(email.strip())
                         .orElseThrow(() -> new UsernameNotFoundException("Unknown login"));
-        var role = "ROLE_" + account.getRole().name();
-        var authorities =
-                account.isMustChangePassword()
-                        ? List.of(role, PASSWORD_CHANGE_REQUIRED)
-                        : List.of(role);
+        var authorities = new ArrayList<String>();
+        account.effectivePermissions().stream().map(Permission::name).forEach(authorities::add);
+        if (account.isMustChangePassword()) {
+            authorities.add(PASSWORD_CHANGE_REQUIRED);
+        }
         return User.withUsername(account.getId().toString())
                 .password(account.getPasswordHash())
                 .authorities(authorities.toArray(String[]::new))
@@ -67,7 +68,7 @@ class AccountService implements UserDetailsService {
 
     CurrentUserResponse currentUser(long accountId) {
         return accountRepository
-                .findWithEmployeeById(accountId)
+                .findWithDetailsById(accountId)
                 .map(CurrentUserResponse::from)
                 .orElseThrow();
     }
@@ -77,7 +78,7 @@ class AccountService implements UserDetailsService {
      */
     @Transactional
     void changePassword(long accountId, ChangePasswordRequest request, String currentSessionId) {
-        var account = accountRepository.findWithEmployeeById(accountId).orElseThrow();
+        var account = accountRepository.findWithDetailsById(accountId).orElseThrow();
         if (!passwordEncoder.matches(request.currentPassword(), account.getPasswordHash())) {
             throw invalidPassword("Obecne hasło jest nieprawidłowe");
         }

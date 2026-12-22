@@ -1,16 +1,22 @@
 package com.stowa.FlareAPI.auth;
 
 import com.stowa.FlareAPI.employee.Employee;
+import com.stowa.FlareAPI.role.Permission;
+import com.stowa.FlareAPI.role.Role;
 import jakarta.persistence.Entity;
-import jakarta.persistence.EnumType;
-import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.JoinTable;
+import jakarta.persistence.ManyToMany;
 import jakarta.persistence.OneToOne;
 import jakarta.persistence.Table;
 import java.time.Instant;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -34,8 +40,12 @@ class UserAccount {
 
     private String passwordHash;
 
-    @Enumerated(EnumType.STRING)
-    private Role role;
+    @ManyToMany
+    @JoinTable(
+            name = "user_account_roles",
+            joinColumns = @JoinColumn(name = "user_account_id"),
+            inverseJoinColumns = @JoinColumn(name = "role_id"))
+    private Set<Role> roles = new HashSet<>();
 
     private boolean enabled = true;
 
@@ -49,5 +59,13 @@ class UserAccount {
 
     String getLogin() {
         return employee == null ? email : employee.getEmail();
+    }
+
+    List<Permission> effectivePermissions() {
+        return roles.stream()
+                .flatMap(role -> role.effectivePermissions().stream())
+                .distinct()
+                .sorted()
+                .toList();
     }
 }

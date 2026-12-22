@@ -7,13 +7,14 @@ import org.springframework.data.jpa.repository.Query;
 
 interface UserAccountRepository extends JpaRepository<UserAccount, Long> {
 
+    @EntityGraph(attributePaths = {"roles", "roles.permissions"})
     @Query(
             """
-            select a from UserAccount a left join a.employee e
+            select a from UserAccount a left join fetch a.employee e
             where lower(a.email) = lower(:email) or lower(e.email) = lower(:email)
             """)
     Optional<UserAccount> findByLogin(String email);
 
-    @EntityGraph(attributePaths = "employee")
-    Optional<UserAccount> findWithEmployeeById(Long id);
+    @EntityGraph(attributePaths = {"employee", "roles", "roles.permissions"})
+    Optional<UserAccount> findWithDetailsById(Long id);
 }

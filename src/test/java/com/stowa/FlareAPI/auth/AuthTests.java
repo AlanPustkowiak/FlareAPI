@@ -44,7 +44,16 @@ class AuthTests {
                 .bodyJson()
                 .extractingPath("$.firstName")
                 .isEqualTo("Administrator");
-        assertThat(me).bodyJson().extractingPath("$.role").isEqualTo("ADMIN");
+        assertThat(me)
+                .bodyJson()
+                .extractingPath("$.roles")
+                .asArray()
+                .containsExactly("Administrator");
+        assertThat(me)
+                .bodyJson()
+                .extractingPath("$.permissions")
+                .asArray()
+                .contains("EMPLOYEES_READ_ALL", "ROLES_MANAGE", "PASSWORDS_RESET");
     }
 
     @Test
@@ -60,7 +69,44 @@ class AuthTests {
                         .exchange();
 
         assertThat(me).hasStatusOk().bodyJson().extractingPath("$.firstName").isEqualTo("Jan");
-        assertThat(me).bodyJson().extractingPath("$.role").isEqualTo("EMPLOYEE");
+        assertThat(me).bodyJson().extractingPath("$.roles").asArray().containsExactly("Pracownik");
+        assertThat(me).bodyJson().extractingPath("$.permissions").asArray().isEmpty();
+    }
+
+    @Test
+    void userWithMultipleRolesGetsUnionOfPermissions() {
+        var email = uniqueEmail();
+        var employeeId = api.createEmployee(api.createDepartment(), email);
+        var accountId = createAccount(employeeId, "haslo-multi", false, "HR");
+        var customRoleId =
+                jdbc.sql("INSERT INTO roles (name) VALUES (?) RETURNING id")
+                        .param(ApiFixtures.unique("Resetter"))
+                        .query(Long.class)
+                        .single();
+        jdbc.sql("INSERT INTO role_permissions (role_id, permission) VALUES (?, 'PASSWORDS_RESET')")
+                .param(customRoleId)
+                .update();
+        jdbc.sql("INSERT INTO user_account_roles (user_account_id, role_id) VALUES (?, ?)")
+                .params(accountId, customRoleId)
+                .update();
+
+        var me =
+                mvc.get()
+                        .uri("/api/auth/me")
+                        .cookie(session(login(email, "haslo-multi")))
+                        .exchange();
+
+        assertThat(me).hasStatusOk();
+        assertThat(me).bodyJson().extractingPath("$.roles").asArray().hasSize(2).contains("HR");
+        assertThat(me)
+                .bodyJson()
+                .extractingPath("$.permissions")
+                .asArray()
+                .containsExactly(
+                        "EMPLOYEES_READ_ALL",
+                        "EMPLOYEES_WRITE",
+                        "DEPARTMENTS_WRITE",
+                        "PASSWORDS_RESET");
     }
 
     @Test
@@ -236,17 +282,35 @@ class AuthTests {
                 .exchange();
     }
 
-    private void createAccount(long employeeId, String password) {
-        createAccount(employeeId, password, false);
+    private long createAccount(long employeeId, String password) {
+        return createAccount(employeeId, password, false, "Pracownik");
     }
 
-    private void createAccount(long employeeId, String password, boolean mustChangePassword) {
-        jdbc.sql(
-                        """
-                        INSERT INTO user_accounts (employee_id, password_hash, role, must_change_password)
-                        VALUES (?, ?, 'EMPLOYEE', ?)
-                        """)
-                .params(employeeId, passwordEncoder.encode(password), mustChangePassword)
-                .update();
+    private long createAccount(long employeeId, String password, boolean mustChangePassword) {
+        return createAccount(employeeId, password, mustChangePassword, "Pracownik");
+    }
+
+    private long createAccount(
+            long employeeId, String password, boolean mustChangePassword, String... roleNames) {
+        var accountId =
+                jdbc.sql(
+                                """
+                                INSERT INTO user_accounts (employee_id, password_hash, must_change_password)
+                                VALUES (?, ?, ?)
+                                RETURNING id
+                                """)
+                        .params(employeeId, passwordEncoder.encode(password), mustChangePassword)
+                        .query(Long.class)
+                        .single();
+        for (var roleName : roleNames) {
+            jdbc.sql(
+                            """
+                            INSERT INTO user_account_roles (user_account_id, role_id)
+                            SELECT ?, id FROM roles WHERE name = ?
+                            """)
+                    .params(accountId, roleName)
+                    .update();
+        }
+        return accountId;
     }
 }
