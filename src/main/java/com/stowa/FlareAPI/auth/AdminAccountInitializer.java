@@ -1,5 +1,6 @@
 package com.stowa.FlareAPI.auth;
 
+import com.stowa.FlareAPI.role.RoleRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.ApplicationArguments;
@@ -16,6 +17,7 @@ class AdminAccountInitializer implements ApplicationRunner {
 
     private final AdminProperties admin;
     private final UserAccountRepository accountRepository;
+    private final RoleRepository roleRepository;
     private final PasswordEncoder passwordEncoder;
 
     @Override
@@ -29,10 +31,14 @@ class AdminAccountInitializer implements ApplicationRunner {
         if (accountRepository.findByLogin(admin.email()).isPresent()) {
             return;
         }
+        var adminRole =
+                roleRepository
+                        .findBySystemAdminTrue()
+                        .orElseThrow(() -> new IllegalStateException("System admin role missing"));
         var account = new UserAccount();
         account.setEmail(admin.email().strip());
         account.setPasswordHash(passwordEncoder.encode(admin.password()));
-        account.setRole(Role.ADMIN);
+        account.getRoles().add(adminRole);
         accountRepository.save(account);
         log.info("Created admin account {}", account.getEmail());
     }

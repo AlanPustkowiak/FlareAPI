@@ -6,6 +6,8 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.data.web.PagedModel;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -32,28 +34,33 @@ class EmployeeController {
             @PageableDefault(
                             size = 20,
                             sort = {"lastName", "firstName"})
-                    Pageable pageable) {
-        return new PagedModel<>(employeeService.search(query, status, departmentId, pageable));
+                    Pageable pageable,
+            Authentication authentication) {
+        return new PagedModel<>(
+                employeeService.search(query, status, departmentId, pageable, authentication));
     }
 
     @GetMapping("/{id}")
-    EmployeeResponse findById(@PathVariable Long id) {
-        return employeeService.findById(id);
+    EmployeeResponse findById(@PathVariable Long id, Authentication authentication) {
+        return employeeService.findById(id, authentication);
     }
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("hasAuthority('EMPLOYEES_WRITE')")
     EmployeeResponse create(@Valid @RequestBody EmployeeRequest request) {
         return employeeService.create(request);
     }
 
     @PutMapping("/{id}")
+    @PreAuthorize("hasAuthority('EMPLOYEES_WRITE')")
     EmployeeResponse update(@PathVariable Long id, @Valid @RequestBody EmployeeRequest request) {
         return employeeService.update(id, request);
     }
 
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
+    @PreAuthorize("hasAuthority('EMPLOYEES_WRITE')")
     void delete(@PathVariable Long id) {
         employeeService.delete(id);
     }

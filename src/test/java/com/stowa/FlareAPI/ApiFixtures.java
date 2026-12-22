@@ -5,26 +5,37 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 
 import com.jayway.jsonpath.JsonPath;
 import com.stowa.FlareAPI.employee.EmployeeStatus;
+import com.stowa.FlareAPI.role.Permission;
 import jakarta.servlet.http.Cookie;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
 public record ApiFixtures(MockMvcTester mvc) {
 
-    /** Sends JSON as a logged-in user with a CSRF token, so fixtures work in any test. */
+    /** Sends JSON as a fully-authorized test user with a CSRF token, so fixtures work anywhere. */
     public MvcTestResult send(MockMvcTester.MockMvcRequestBuilder request, String json) {
-        return request.with(user("test"))
+        return request.with(allPermissions())
                 .with(xsrfToken())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(json)
                 .exchange();
+    }
+
+    public static RequestPostProcessor allPermissions() {
+        var authorities =
+                Arrays.stream(Permission.values())
+                        .map(permission -> new SimpleGrantedAuthority(permission.name()))
+                        .toList();
+        return user("test").authorities(authorities);
     }
 
     /**
